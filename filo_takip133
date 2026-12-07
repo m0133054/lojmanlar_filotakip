@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minibüs Filo Yönetimi</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 15px; color: #1c2d42; }
+        h1, h2, h3 { margin: 0 0 10px 0; font-size: 16px; }
+        
+        /* TANIMLAMA PANELLERİ (ARAÇ & ŞOFÖR EKLENEN KISIM) */
+        .management-section { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        @media (max-width: 768px) { .management-section { grid-template-columns: 1fr; } }
+
+        .admin-panel { background: #ffffff; padding: 12px 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); border-left: 4px solid #0284c7; }
+        .inline-form { display: flex; gap: 8px; margin-bottom: 10px; }
+        .inline-form input { flex: 1; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; }
+        .btn-add { background: #0284c7; color: white; border: none; padding: 6px 12px; font-weight: bold; border-radius: 4px; cursor: pointer; }
+        .btn-add:hover { background: #0369a1; }
+        
+        .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .tag { background: #e0f2fe; color: #0369a1; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
+        .tag-del { color: #dc2626; cursor: pointer; font-weight: bold; margin-left: 4px; }
+
+        /* ÜST PANEL / VERİ GİRİŞ FORMU */
+        .input-panel { background: #ffffff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; border-top: 4px solid #2563eb; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #475569; }
+        .form-group input, .form-group select { padding: 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; }
+        .btn-submit { background: #16a34a; color: white; border: none; padding: 9px 15px; font-weight: bold; border-radius: 4px; cursor: pointer; grid-column: span 1; }
+        .btn-submit:hover { background: #15803d; }
+
+        /* KATEGORİ VE KUTUCUK DÜZENİ */
+        .category { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .category-header { display: flex; justify-content: space-between; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; margin-bottom: 10px; font-weight: bold; font-size: 14px; }
+        
+        .grid-fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+
+        .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; cursor: pointer; text-align: center; }
+        .card:hover { background: #e2e8f0; }
+        .card-title { font-weight: bold; font-size: 14px; color: #0f172a; }
+        .card-value { font-size: 16px; font-weight: bold; margin: 5px 0; }
+        .card-sub { font-size: 11px; color: #64748b; }
+
+        /* RENKLER */
+        .c-ciro .card-value { color: #16a34a; }
+        .c-yakit .card-value { color: #d97706; }
+        .c-sanayi .card-value { color: #dc2626; }
+        .c-sabit .card-value { color: #2563eb; }
+
+        .total-bar { text-align: right; font-weight: bold; font-size: 14px; margin-top: 8px; background: #f1f5f9; padding: 6px 10px; border-radius: 4px; }
+
+        /* DETAY LİSTESİ */
+        .detail-panel { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: none; margin-top: 15px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+        th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+        th { background: #f1f5f9; }
+        .btn-del { background: #dc2626; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 11px; }
+
+        /* GİRİŞ VE ŞİFRE DEĞİŞTİRME MODALI STİLLERİ */
+        #auth-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: #121212; display: flex; justify-content: center;
+            align-items: center; z-index: 99999; font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+        }
+        .auth-card {
+            background: #1e1e1e; padding: 30px; border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5); text-align: center; color: #ffffff; width: 300px;
+        }
+        .auth-card h3 { font-size: 18px; margin-bottom: 15px; color: #ffffff; }
+        .auth-card input {
+            width: 100%; padding: 10px; margin-bottom: 12px; border-radius: 6px;
+            border: 1px solid #333; background: #2a2a2a; color: #fff; box-sizing: border-box; text-align: center; outline: none;
+        }
+        .auth-card input:focus { border-color: #0284c7; }
+        .auth-card button {
+            width: 100%; padding: 10px; border-radius: 6px; border: none;
+            background-color: #16a34a; color: white; font-weight: bold; cursor: pointer; transition: background 0.2s;
+        }
+        .auth-card button:hover { background-color: #15803d; }
+        #change-pass-btn {
+            position: fixed; top: 15px; right: 15px; z-index: 9999;
+            background: #1e293b; color: #fff; border: 1px solid #475569;
+            padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold;
+        }
+        #change-pass-btn:hover { background: #334155; }
+        #change-pass-modal {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.8); display: none; justify-content: center;
+            align-items: center; z-index: 99998; font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- GİRİŞ EKRANI KORUMASI -->
+    <div id="auth-overlay">
+        <div class="auth-card">
+            <h3>🔑 Erişim Şifresi</h3>
+            <input type="password" id="auth-input" placeholder="Şifrenizi girin" autofocus>
+            <button onclick="checkPassword()">Giriş Yap</button>
+            <div id="auth-error" style="color: #ef4444; display: none; margin-top: 10px; font-size: 13px;">Hatalı şifre!</div>
+        </div>
+    </div>
+
+    <!-- ŞİFRE DEĞİŞTİR BUTONU VE MODALI -->
+    <button id="change-pass-btn" onclick="openChangePassModal()">Şifre Değiştir</button>
+
+    <div id="change-pass-modal">
+        <div class="auth-card">
+            <h3>Şifre Değiştir</h3>
+            <input type="password" id="current-pass-input" placeholder="Mevcut Şifre">
+            <input type="password" id="new-pass-input" placeholder="Yeni Şifre">
+            <button onclick="saveNewPassword()">Kaydet</button>
+            <button style="background: #64748b; margin-top: 6px;" onclick="closeChangePassModal()">İptal</button>
+            <div id="change-error" style="color: #ef4444; display: none; margin-top: 10px; font-size: 13px;"></div>
+        </div>
+    </div>
+
+    <!-- YÖNETİM ALANI: ARAÇ VE ŞOFÖR EKLEME/SİLME -->
+    <div class="management-section">
+        <div class="admin-panel">
+            <h3>🚗 Araç Yönetimi (Plakalar)</h3>
+            <div class="inline-form">
+                <input type="text" id="newPlaka" placeholder="Örn: 54 M 9999" style="text-transform:uppercase;">
+                <button onclick="addPlaka()" class="btn-add">Araç Ekle</button>
+            </div>
+            <div class="tag-list" id="plakaTags"></div>
+        </div>
+
+        <div class="admin-panel">
+            <h3>👤 Şoför Yönetimi</h3>
+            <div class="inline-form">
+                <input type="text" id="newSofor" placeholder="Örn: Ahmet Yılmaz">
+                <button onclick="addSofor()" class="btn-add">Şoför Ekle</button>
+            </div>
+            <div class="tag-list" id="soforTags"></div>
+        </div>
+    </div>
+
+    <!-- HIZLI VERİ GİRİŞ FORMU -->
+    <div class="input-panel">
+        <h3>+ Hızlı Veri Kaydı Ekle</h3>
+        <form id="fastForm" onsubmit="addRecord(event)">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Kategori</label>
+                    <select id="fCat" required>
+                        <option value="ciro">1. Ciro / Hasılat</option>
+                        <option value="yakit">2. Akaryakıt</option>
+                        <option value="sanayi">3. Sanayi / Bakım / Parça</option>
+                        <option value="sabit">4. Vergi / Kira / Resmi Gider</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Araç Plaka</label>
+                    <select id="fPlaka" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Şoför</label>
+                    <select id="fSofor"></select>
+                </div>
+                <div class="form-group">
+                    <label>Tarih</label>
+                    <input type="date" id="fDate" required>
+                </div>
+                <div class="form-group">
+                    <label>Tutar (TL)</label>
+                    <input type="number" id="fAmount" step="0.01" placeholder="0.00" required>
+                </div>
+                <div class="form-group">
+                    <label>Açıklama / Detay</label>
+                    <input type="text" id="fDesc" placeholder="Örn: Yağ Değişimi / Hat Kirası">
+                </div>
+                <button type="submit" class="btn-submit">KAYDET</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- AY SEÇİMİ -->
+    <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+        <label><b>Görüntülenen Ay:</b></label>
+        <input type="month" id="viewMonth" onchange="updateView()" style="padding: 6px; font-weight: bold;">
+    </div>
+
+    <!-- KUTUCUKLAR (KATEGORİ X ARAÇ) -->
+    <div class="category c-ciro">
+        <div class="category-header">1. CİRO VE HASILAT (GÜNLÜK & AYLIK)</div>
+        <div class="grid-fleet" id="grid-ciro"></div>
+        <div class="total-bar" id="tot-ciro">Ciro Toplamı: 0 TL</div>
+    </div>
+
+    <div class="category c-yakit">
+        <div class="category-header">2. AKARYAKIT GİDERLERİ</div>
+        <div class="grid-fleet" id="grid-yakit"></div>
+        <div class="total-bar" id="tot-yakit">Akaryakıt Toplamı: 0 TL</div>
+    </div>
+
+    <div class="category c-sanayi">
+        <div class="category-header">3. SANAYİ, PARÇA VE İŞÇİLİK GİDERLERİ</div>
+        <div class="grid-fleet" id="grid-sanayi"></div>
+        <div class="total-bar" id="tot-sanayi">Sanayi Toplamı: 0 TL</div>
+    </div>
+
+    <div class="category c-sabit">
+        <div class="category-header">4. VERGİ, KİRA, MUHASEBE VE ODA GİDERLERİ</div>
+        <div class="grid-fleet" id="grid-sabit"></div>
+        <div class="total-bar" id="tot-sabit">Resmi Giderler Toplamı: 0 TL</div>
+    </div>
+
+    <!-- TIKLANAN KUTUCUĞUN DETAY TABLOSU -->
+    <div class="detail-panel" id="detailPanel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 id="detailTitle">Detaylar</h3>
+            <button onclick="document.getElementById('detailPanel').style.display='none'" style="cursor:pointer;">Kapat</button>
+        </div>
+        <div id="detailTable"></div>
+    </div>
+
+    <script>
+        // --- ŞİFRE GÜVENLİK SİSTEMİ MANTIĞI ---
+        if (!localStorage.getItem("site_password")) {
+            localStorage.setItem("site_password", "12345");
+        }
+
+        document.getElementById("auth-input").addEventListener("keyup", function(e) {
+            if (e.key === "Enter") checkPassword();
+        });
+
+        function checkPassword() {
+            const inputPass = document.getElementById("auth-input").value;
+            const currentPass = localStorage.getItem("site_password");
+            const errDiv = document.getElementById("auth-error");
+
+            if (inputPass === currentPass) {
+                document.getElementById("auth-overlay").style.display = "none";
+                errDiv.style.display = "none";
+            } else {
+                errDiv.style.display = "block";
+                document.getElementById("auth-input").value = "";
+            }
+        }
+
+        function openChangePassModal() {
+            document.getElementById("change-pass-modal").style.display = "flex";
+            document.getElementById("current-pass-input").value = "";
+            document.getElementById("new-pass-input").value = "";
+            document.getElementById("change-error").style.display = "none";
+        }
+
+        function closeChangePassModal() {
+            document.getElementById("change-pass-modal").style.display = "none";
+        }
+
+        function saveNewPassword() {
+            const currentInput = document.getElementById("current-pass-input").value;
+            const newInput = document.getElementById("new-pass-input").value;
+            const storedPass = localStorage.getItem("site_password");
+            const errDiv = document.getElementById("change-error");
+
+            if (currentInput !== storedPass) {
+                errDiv.innerText = "Mevcut şifre hatalı!";
+                errDiv.style.display = "block";
+                return;
+            }
+            if (!newInput || !newInput.trim()) {
+                errDiv.innerText = "Yeni şifre boş olamaz!";
+                errDiv.style.display = "block";
+                return;
+            }
+
+            localStorage.setItem("site_password", newInput.trim());
+            alert("Şifreniz başarıyla güncellendi!");
+            closeChangePassModal();
+        }
+
+        // --- LOKAL HAFIZA VE FİLO YÖNETİMİ MANTIĞI ---
+        let plakalari = JSON.parse(localStorage.getItem('fleetPlakalar')) || ["54 M 0116", "54 M 0117", "54 M 0118", "54 M 0119"];
+        let soforler = JSON.parse(localStorage.getItem('fleetSoforler')) || ["Açık Şoför / Sahip", "Ahmet", "Mehmet"];
+        let fleetData = JSON.parse(localStorage.getItem('fleetDataStorage')) || [];
+
+        document.getElementById('fDate').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('viewMonth').value = new Date().toISOString().slice(0, 7);
+
+        function initLists() {
+            // Plaka Select ve Tag listesi güncelleme
+            const pSelect = document.getElementById('fPlaka');
+            const pTags = document.getElementById('plakaTags');
+            pSelect.innerHTML = '';
+            pTags.innerHTML = '';
+            
+            plakalari.forEach(p => {
+                pSelect.innerHTML += `<option value="${p}">${p}</option>`;
+                pTags.innerHTML += `<div class="tag">${p} <span class="tag-del" onclick="removePlaka('${p}')">×</span></div>`;
+            });
+
+            // Şoför Select ve Tag listesi güncelleme
+            const sSelect = document.getElementById('fSofor');
+            const sTags = document.getElementById('soforTags');
+            sSelect.innerHTML = '';
+            sTags.innerHTML = '';
+
+            soforler.forEach(s => {
+                sSelect.innerHTML += `<option value="${s}">${s}</option>`;
+                sTags.innerHTML += `<div class="tag">${s} <span class="tag-del" onclick="removeSofor('${s}')">×</span></div>`;
+            });
+
+            localStorage.setItem('fleetPlakalar', JSON.stringify(plakalari));
+            localStorage.setItem('fleetSoforler', JSON.stringify(soforler));
+            updateView();
+        }
+
+        function addPlaka() {
+            const input = document.getElementById('newPlaka');
+            const val = input.value.trim().toUpperCase();
+            if (val && !plakalari.includes(val)) {
+                plakalari.push(val);
+                input.value = '';
+                initLists();
+            }
+        }
+
+        function removePlaka(p) {
+            if (confirm(`${p} plakasını listeden çıkarmak istiyor musunuz?`)) {
+                plakalari = plakalari.filter(x => x !== p);
+                initLists();
+            }
+        }
+
+        function addSofor() {
+            const input = document.getElementById('newSofor');
+            const val = input.value.trim();
+            if (val && !soforler.includes(val)) {
+                soforler.push(val);
+                input.value = '';
+                initLists();
+            }
+        }
+
+        function removeSofor(s) {
+            if (confirm(`${s} isimli şoförü listeden çıkarmak istiyor musunuz?`)) {
+                soforler = soforler.filter(x => x !== s);
+                initLists();
+            }
+        }
+
+        function addRecord(e) {
+            e.preventDefault();
+            const record = {
+                id: Date.now(),
+                cat: document.getElementById('fCat').value,
+                plaka: document.getElementById('fPlaka').value,
+                sofor: document.getElementById('fSofor').value,
+                date: document.getElementById('fDate').value,
+                amount: parseFloat(document.getElementById('fAmount').value) || 0,
+                desc: document.getElementById('fDesc').value || '-'
+            };
+
+            fleetData.push(record);
+            localStorage.setItem('fleetDataStorage', JSON.stringify(fleetData));
+            
+            document.getElementById('fAmount').value = '';
+            document.getElementById('fDesc').value = '';
+            
+            updateView();
+        }
+
+        function updateView() {
+            const currentMonth = document.getElementById('viewMonth').value;
+            const today = new Date().toISOString().slice(0, 10);
+
+            ['ciro', 'yakit', 'sanayi', 'sabit'].forEach(cat => {
+                const gridDiv = document.getElementById(`grid-${cat}`);
+                gridDiv.innerHTML = '';
+                let catSum = 0;
+
+                plakalari.forEach(plaka => {
+                    const items = fleetData.filter(x => x.cat === cat && x.plaka === plaka && x.date.startsWith(currentMonth));
+                    const sumMonth = items.reduce((a, b) => a + b.amount, 0);
+                    catSum += sumMonth;
+
+                    let subText = `Aylık: ${sumMonth.toLocaleString('tr-TR')} TL`;
+                    if (cat === 'ciro') {
+                        const sumToday = items.filter(x => x.date === today).reduce((a, b) => a + b.amount, 0);
+                        subText = `Bugün: <b>${sumToday.toLocaleString('tr-TR')} TL</b><br>` + subText;
+                    }
+
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.onclick = () => showDetail(cat, plaka, currentMonth);
+                    card.innerHTML = `
+                        <div class="card-title">${plaka}</div>
+                        <div class="card-value">${sumMonth.toLocaleString('tr-TR')} TL</div>
+                        <div class="card-sub">${subText}</div>
+                    `;
+                    gridDiv.appendChild(card);
+                });
+
+                document.getElementById(`tot-${cat}`).innerText = `Kategori Toplamı: ${catSum.toLocaleString('tr-TR')} TL`;
+            });
+        }
+
+        function showDetail(cat, plaka, month) {
+            const panel = document.getElementById('detailPanel');
+            const title = document.getElementById('detailTitle');
+            const container = document.getElementById('detailTable');
+
+            const filtered = fleetData.filter(x => x.cat === cat && x.plaka === plaka && x.date.startsWith(month));
+
+            title.innerText = `${plaka} - ${cat.toUpperCase()} Dökümü (${month})`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<p style="padding:10px; color:#64748b;">Bu araç ve ay için henüz kayıt girilmemiş.</p>';
+            } else {
+                let html = '<table><thead><tr><th>Tarih</th><th>Şoför</th><th>Açıklama / Detay</th><th>Tutar</th><th>İşlem</th></tr></thead><tbody>';
+                filtered.forEach(item => {
+                    html += `<tr>
+                        <td>${item.date}</td>
+                        <td><b>${item.sofor || '-'}</b></td>
+                        <td>${item.desc}</td>
+                        <td><b>${item.amount.toLocaleString('tr-TR')} TL</b></td>
+                        <td><button class="btn-del" onclick="deleteItem(${item.id})">Sil</button></td>
+                    </tr>`;
+                });
+                html += '</tbody></table>';
+                container.innerHTML = html;
+            }
+
+            panel.style.display = 'block';
+            panel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function deleteItem(id) {
+            if (confirm("Bu kaydı silmek istediğinize emin misiniz?")) {
+                fleetData = fleetData.filter(x => x.id !== id);
+                localStorage.setItem('fleetDataStorage', JSON.stringify(fleetData));
+                document.getElementById('detailPanel').style.display = 'none';
+                updateView();
+            }
+        }
+
+        // İlk Yükleme
+        initLists();
+    </script>
+</body>
+</html>
